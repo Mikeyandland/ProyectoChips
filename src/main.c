@@ -39,7 +39,7 @@
 //   PD5 → Bomba 1 agua PWM (OC1A, puente H)
 //   PD4 → Bomba 2 agua PWM (OC1B, MOSFET)
 //   PD6 → DS18B20 (1-Wire)
-//   PD7 → Valvula aire          (HIGH=ABRE / LOW=CIERRA)
+//   PD7 → Valvula aire          (LOW=ABRE / HIGH=CIERRA)[INVERTIDO]
 //   PD2 → Flotador nivel (INPUT_PULLUP, HIGH=hay agua)
 //   PB3 → Bomba aire PWM (OC0)
 //   PA0 → MPX5010DP (ADC0)
@@ -68,7 +68,7 @@
 #define LCD_REFRESH_MS 1500UL
 
 // Duty de prueba en seco (no maltratar bomba sin agua). Subir al integrar carga.
-#define DUTY_PRUEBA        10
+#define DUTY_PRUEBA        70
 // Bomba de aire: encendido fijo a 80 % (204 de 255).
 #define PWM_AIRE_ON        204
 
@@ -136,9 +136,9 @@ void compresorOff(void)        { PORTB &= ~(1<<PB5); compresor_on = 0; }
 void valvulaRefrigAbre(void)   { PORTB &= ~(1<<PB6); valvula_refrig_on = 1; }
 void valvulaRefrigCierra(void) { PORTB |=  (1<<PB6); valvula_refrig_on = 0; }
 
-// Valvula aire (M4): HIGH=ABRE, LOW=CIERRA
-void valvulaAireAbre(void)     { PORTD |=  (1<<PD7); valvula_aire_on = 1; }
-void valvulaAireCierra(void)   { PORTD &= ~(1<<PD7); valvula_aire_on = 0; }
+// Valvula aire (M4): LOW=ABRE, HIGH=CIERRA  [INVERTIDO]
+void valvulaAireAbre(void)     { PORTD &= ~(1<<PD7); valvula_aire_on = 1; }
+void valvulaAireCierra(void)   { PORTD |=  (1<<PD7); valvula_aire_on = 0; }
 
 void pwmBombaAire(uint8_t v)   { OCR0 = v; pwm_bomba_actual = v; }
 
@@ -160,9 +160,9 @@ void cerrar_valvula_aire(void) { valvulaAireCierra(); }
 void puertosInit(void) {
 	// Niveles seguros ANTES de habilitar salidas (evita arranque accidental).
 	// PD4/PD5 son OC1B/OC1A (PWM bombas) — los configura bombas_init().
-	// PB5=compresor OFF=LOW | PB6=refrig ABRE=LOW | PD7=aire CERRADA=LOW
+	// PB5=compresor OFF=LOW | PB6=refrig ABRE=LOW | PD7=aire CERRADA=HIGH [INVERTIDO]
 	PORTB &= ~((1<<PB5)|(1<<PB6));
-	PORTD &= ~(1<<PD7);
+	PORTD |=  (1<<PD7);
 	DDRB  |=  (1<<PB3)|(1<<PB5)|(1<<PB6);  // OC0, compresor, valvula refrig
 	DDRD  |=  (1<<PD7);                      // valvula aire
 	DDRD  &= ~(1<<PD2);                      // flotador: entrada
@@ -416,9 +416,9 @@ void controlBombaGrande(void) {
 	if (!nivel_ok) { bomba1_pwm(0); return; }              // sin agua: no arrancar
 	if (temperatura[0] == -1.0f) { bomba1_pwm(0); return; } // sin lectura: off
 	if (temperatura[0] >= temp_lim_bajo && temperatura[0] <= temp_lim_alto)
-		bomba1_pwm(DUTY_PRUEBA);
+	bomba1_pwm(DUTY_PRUEBA);
 	else
-		bomba1_pwm(0);
+	bomba1_pwm(0);
 }
 
 // Bomba 2 (MOSFET): SIEMPRE activa mientras haya agua. Apaga SOLO la bomba 2.
